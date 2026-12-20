@@ -1,8 +1,8 @@
 # The Herk Shinobe
 
-![The Herk Shinobe logo](logo.webp)
+![The Herk Shinobe logo](logo.svg)
 
-Logo: `logo.webp` (1024×1024, also inlined as hero/profile image in `index.html` for single-file static deploy).
+Logo: `logo.svg` (1024×1024, also inlined as hero/profile image in `index.html` for single-file static deploy).
 
 Legacy artist site for **Shinobe** (S-H-I-N-O-B-E) — independent hip-hop artist from Salisbury, North Carolina, now based in Greensboro per 2026 interview coverage. Founder/owner of Power Grind Entertainment (Joshua Byrd).
 
