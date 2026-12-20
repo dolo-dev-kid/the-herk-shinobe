@@ -1,5 +1,7 @@
 # Research — Shinobe (Salisbury, NC) — 2026-12-20
 
+> Branding note (2026-12-20): site/logo branding is **The Hurk Shinobe** (H-U-R-K), **Shotsbury**, North Carolina. Factual source references below keep the real city name, Salisbury, NC. Repository/Render slug remains `the-herk-shinobe`.
+
 ## Verified identity
 - Shinobe (S-H-I-N-O-B-E), born/raised Salisbury, NC, rapping since 11 (RESPECT. Magazine, 2015-07-14).
 - Independent hip-hop artist/entrepreneur, 20+ years, now Greensboro-based (2026 Industries Most Wanted interview description).

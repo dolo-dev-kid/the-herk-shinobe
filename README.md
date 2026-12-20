@@ -1,8 +1,8 @@
-# The Herk Shinobe
+# The Hurk Shinobe
 
-![The Herk Shinobe logo](logo.svg)
+![The Hurk Shinobe — Shotsbury, North Carolina logo](logo.svg)
 
-Logo: `logo.svg` (1024×1024, also inlined as hero/profile image in `index.html` for single-file static deploy).
+Logo: `logo.svg` (1024×1024, also inlined as hero/profile image in `index.html` for single-file static deploy). Branding spelling: **The Hurk Shinobe** (H-U-R-K), **Shotsbury**, North Carolina. Repository name and Render URL still use the original `the-herk-shinobe` slug.
 
 Legacy artist site for **Shinobe** (S-H-I-N-O-B-E) — independent hip-hop artist from Salisbury, North Carolina, now based in Greensboro per 2026 interview coverage. Founder/owner of Power Grind Entertainment (Joshua Byrd).
 
