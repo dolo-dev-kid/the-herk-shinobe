@@ -1,0 +1,45 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {validateEvent,ics,pinOk,token,hash,paymentOptions,deposit}=require('./lib/core');
+const root=__dirname,dbFile=path.join(root,'data.json');
+let db={events:[],bookings:[],users:[]};try{db={...db,...JSON.parse(fs.readFileSync(dbFile))}}catch{}
+let mongo=null;
+async function initMongo(){if(!process.env.MONGODB_URI)return;try{const {MongoClient}=require('mongodb');const c=new MongoClient(process.env.MONGODB_URI);await c.connect();mongo=c.db(process.env.MONGODB_DB||'hurk_shinobe');for(const k of Object.keys(db)){const rows=await mongo.collection(k).find({}).toArray();if(rows.length)db[k]=rows}console.log('mongo connected')}catch(e){console.error('mongo unavailable, file store',e.message)}}
+async function save(){if(mongo){for(const k of Object.keys(db)){await mongo.collection(k).deleteMany({});if(db[k].length)await mongo.collection(k).insertMany(db[k])}}else fs.writeFileSync(dbFile,JSON.stringify(db,null,2))}
+const send=(res,code,obj,type='application/json')=>{res.writeHead(code,{'Content-Type':type});res.end(type==='application/json'?JSON.stringify(obj):obj)};
+const body=req=>new Promise(r=>{let s='';req.on('data',c=>s+=c);req.on('end',()=>{try{r(JSON.parse(s||'{}'))}catch{r({})}})});
+const admin=req=>pinOk(req.headers['x-admin-pin'],process.env.ADMIN_PIN||process.env.SYNC_ADMIN_PIN);
+async function mail(to,subject,text){ // SMTP hooks: set SMTP_HOST/PORT/USER/PASS/FROM + install nodemailer, or EMAIL_WEBHOOK_URL
+ if(process.env.EMAIL_WEBHOOK_URL){await fetch(process.env.EMAIL_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.EMAIL_WEBHOOK_TOKEN||''}`},body:JSON.stringify({to,subject,text})});return true}
+ if(process.env.SMTP_HOST){try{const nm=require('nodemailer');const t=nm.createTransport({host:process.env.SMTP_HOST,port:+process.env.SMTP_PORT||587,auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined});await t.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to,subject,text});return true}catch(e){console.error(e.message)}}
+ console.log('email not configured for',to,subject);return false}
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
+const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x'),p=u.pathname;
+ try{
+ if(p==='/health')return send(res,200,{ok:true,db:mongo?'mongo':'file',events:db.events.length});
+ if(p==='/api/config')return send(res,200,{paymentOptions:paymentOptions(),bookingEmail:process.env.BOOKING_EMAIL||'',calendarIcs:'/api/calendar.ics'});
+ if(p==='/api/calendar.ics')return send(res,200,ics(db.events),'text/calendar');
+ if(p==='/api/events'&&req.method==='GET')return send(res,200,db.events.sort((a,b)=>new Date(a.date)-new Date(b.date)));
+ if(p.startsWith('/api/events')&&req.method!=='GET'){if(!admin(req))return send(res,401,{error:'admin PIN required'});const b=await body(req);
+   if(req.method==='POST'){const e=validateEvent(b);if(e.length)return send(res,400,{errors:e});const ev={id:crypto.randomUUID(),...b};db.events.push(ev);await save();return send(res,201,ev)}
+   const id=p.split('/')[3],i=db.events.findIndex(x=>x.id===id);if(i<0)return send(res,404,{error:'not found'});
+   if(req.method==='PUT'){db.events[i]={...db.events[i],...b,id};await save();return send(res,200,db.events[i])}
+   if(req.method==='DELETE'){db.events.splice(i,1);await save();return send(res,200,{deleted:id})}}
+ if(p==='/api/bookings'&&req.method==='POST'){const b=await body(req);if(!b.name||!b.email||!b.date)return send(res,400,{error:'name, email, date required'});
+   const bk={id:crypto.randomUUID(),...b,depositDue:deposit(b.amount,b.depositPct||50),status:'pending_payment',createdAt:new Date().toISOString()};db.bookings.push(bk);await save();
+   await mail(process.env.BOOKING_EMAIL||b.email,'New Hurk Shinobe booking pre-reserve',JSON.stringify(bk,null,2));
+   return send(res,201,{...bk,paymentOptions:paymentOptions(),note:'Pre-reserve held pending deposit. Pay via a listed option; no card data collected here.'})}
+ if(p==='/api/bookings'&&req.method==='GET'){if(!admin(req))return send(res,401,{error:'admin PIN required'});return send(res,200,db.bookings)}
+ if(p==='/api/payment/webhook'&&req.method==='POST'){const raw=await new Promise(r=>{let s='';req.on('data',c=>s+=c);req.on('end',()=>r(s))});
+   if(process.env.PAYMENT_WEBHOOK_SECRET){const sig=crypto.createHmac('sha256',process.env.PAYMENT_WEBHOOK_SECRET).update(raw).digest('hex');if(!pinOk(req.headers['x-signature'],sig))return send(res,401,{error:'bad signature'})}
+   const b=JSON.parse(raw||'{}'),bk=db.bookings.find(x=>x.id===b.bookingId);if(bk){bk.status=b.status||'deposit_paid';await save()}return send(res,200,{ok:true})}
+ if(p==='/api/auth/signup'&&req.method==='POST'){const b=await body(req);if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email||''))return send(res,400,{error:'valid email required'});
+   const t=token(),user={id:crypto.randomUUID(),email:b.email.toLowerCase(),name:b.name||'',verified:false,verifyHash:hash(t),expires:Date.now()+86400e3};db.users=db.users.filter(x=>x.email!==user.email);db.users.push(user);await save();
+   const link=`${process.env.PUBLIC_URL||''}/api/auth/verify?token=${t}`;const sent=await mail(user.email,'Verify your Hurk Shinobe account',`Tap to verify: ${link}`);
+   return send(res,201,{ok:true,emailSent:sent,note:sent?'Check email to verify.':'Email provider not configured yet (SMTP_* / EMAIL_WEBHOOK_URL).'})}
+ if(p==='/api/auth/verify'){const user=db.users.find(x=>x.verifyHash===hash(u.searchParams.get('token')||'')&&x.expires>Date.now());if(!user)return send(res,400,'Invalid or expired link','text/html');user.verified=true;delete user.verifyHash;await save();return send(res,200,'<h1>Email verified — welcome to The Hurk Shinobe.</h1>','text/html')}
+ // static
+ let file=p==='/'?'index.html':p.slice(1);if(!path.extname(file))file+='.html';
+ const fp=path.join(root,file);if(!fp.startsWith(root)||!fs.existsSync(fp))return send(res,404,{error:'not found'});
+ res.writeHead(200,{'Content-Type':mime[path.extname(fp)]||'application/octet-stream'});fs.createReadStream(fp).pipe(res);
+ }catch(e){console.error(e);send(res,500,{error:'server error'})}});
+initMongo().finally(()=>server.listen(process.env.PORT||3000,()=>console.log('hurk listening',process.env.PORT||3000)));

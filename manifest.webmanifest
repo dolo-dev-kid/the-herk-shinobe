@@ -1,0 +1,16 @@
+{
+  "name": "The Hurk Shinobe",
+  "short_name": "Hurk Shinobe",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#a80000",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
