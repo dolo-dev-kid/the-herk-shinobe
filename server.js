@@ -1,6 +1,7 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {validateEvent,ics,pinOk,token,hash,paymentOptions,deposit}=require('./lib/core');
 const auth=require('./lib/admin-auth');
+const thumbnail=require('./lib/thumbnail');
 const root=__dirname,dbFile=path.join(root,'data.json');
 let db={events:[],bookings:[],users:[],admin:null,sessions:[]};try{db={...db,...JSON.parse(fs.readFileSync(dbFile))}}catch{}
 let mongo=null;
@@ -17,9 +18,10 @@ async function mail(to,subject,text){ // SMTP hooks: set SMTP_HOST/PORT/USER/PAS
  if(process.env.EMAIL_WEBHOOK_URL){await fetch(process.env.EMAIL_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.EMAIL_WEBHOOK_TOKEN||''}`},body:JSON.stringify({to,subject,text})});return true}
  if(process.env.SMTP_HOST){try{const nm=require('nodemailer');const t=nm.createTransport({host:process.env.SMTP_HOST,port:+process.env.SMTP_PORT||587,auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined});await t.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to,subject,text});return true}catch(e){console.error(e.message)}}
  console.log('email not configured for',to,subject);return false}
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
 const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
+ const thumb=thumbnail.buffer(p);if(thumb){res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':thumb.length,'Cache-Control':'public, max-age=604800, immutable'});return res.end(thumb)}
  if(p==='/health')return send(res,200,{ok:true,db:mongo?'mongo':'file',events:db.events.length});
  if(p==='/api/admin/status')return send(res,200,{setupRequired:auth.setupRequired(db.admin),locked:!!(db.admin&&db.admin.locked),signedIn:auth.sessionOk(db.sessions,sessionRaw(req))});
  if(p==='/api/admin/setup'&&req.method==='POST'){const b=await body(req);const r=auth.setupAdminPassword(db.admin,b,process.env.ADMIN_PIN||process.env.SYNC_ADMIN_PIN);if(r.error)return send(res,r.code,{error:r.error});db.admin=r.admin;const raw=await startSession(res);return send(res,201,{ok:true,locked:true,note:'Password saved and locked. Use it to log in from now on.',token:raw})}
