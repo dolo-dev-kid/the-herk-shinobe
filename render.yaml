@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: the-hurk-shinobe
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_PIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: hurk_shinobe
+      - key: BOOKING_EMAIL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: STRIPE_CHECKOUT_URL
+        sync: false
+      - key: PAYPAL_ME_URL
+        sync: false
+      - key: CASHAPP_URL
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: EMAIL_WEBHOOK_URL
+        sync: false

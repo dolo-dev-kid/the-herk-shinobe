@@ -50,3 +50,11 @@ Dark horror aesthetic per Dolo: black background, red blood-splatter (CSS radial
 - Hits On Replay reel: https://www.instagram.com/reel/DfU3AibK8U2/ ; Trilla promo: https://www.instagram.com/reel/DfVYwulsbQc/ ; Threads: https://www.threads.com/@shinobe_5/post/DgLubxLEYdX
 - RESPECT. "She Geekin": https://respect-mag.com/2015/07/new-music-shinobe-she-geekin/
 - Power Grind services: bookings/interviews/mixtape/podcast pages on shinobe5.merlin.site
+
+
+## App (admin / events / booking / merch / signup)
+Tabs: Upcoming Events, Booking, Merch Store, Sign Up, Admin (PIN).
+Run: `npm install && ADMIN_PIN=change-me npm start` — tests `npm test`.
+Deploy: render.yaml web service (replaces static-only; same repo). Env names in .env.example — values in Render only.
+Platforms: docs/platforms.md (PWA, Google Play TWA, Apple PWA/Capacitor, Microsoft PWABuilder).
+Merch repo plan: docs/merch-store-repo.md.
