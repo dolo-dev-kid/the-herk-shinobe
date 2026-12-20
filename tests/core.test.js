@@ -18,3 +18,4 @@ t('admin sessions hashed, expiry, revoke',()=>{
   a.ok(!auth.sessionOk(sessions,raw,Date.now()+8*86400e3));
   a.ok(!auth.sessionOk(auth.revokeSession(sessions,raw),raw));
 });
+t('admin setup fail-closed when ADMIN_PIN blank',()=>{a.equal(auth.setupAdminPassword(null,{pin:'',password:'my-own-pass'},'').code,503);a.equal(auth.setupAdminPassword(null,{password:'my-own-pass'},undefined).code,503)});
