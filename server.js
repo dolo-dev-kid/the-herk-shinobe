@@ -18,7 +18,7 @@ async function mail(to,subject,text){ // SMTP hooks: set SMTP_HOST/PORT/USER/PAS
  if(process.env.EMAIL_WEBHOOK_URL){await fetch(process.env.EMAIL_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.EMAIL_WEBHOOK_TOKEN||''}`},body:JSON.stringify({to,subject,text})});return true}
  if(process.env.SMTP_HOST){try{const nm=require('nodemailer');const t=nm.createTransport({host:process.env.SMTP_HOST,port:+process.env.SMTP_PORT||587,auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined});await t.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to,subject,text});return true}catch(e){console.error(e.message)}}
  console.log('email not configured for',to,subject);return false}
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav'};
 const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
  const thumb=thumbnail.buffer(p);if(thumb){res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':thumb.length,'Cache-Control':'public, max-age=604800, immutable'});return res.end(thumb)}
@@ -51,6 +51,11 @@ const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://
  // static
  let file=p==='/'?'index.html':p.slice(1);if(!path.extname(file))file+='.html';
  const fp=path.join(root,file);if(!fp.startsWith(root)||!fs.existsSync(fp))return send(res,404,{error:'not found'});
- res.writeHead(200,{'Content-Type':mime[path.extname(fp)]||'application/octet-stream'});fs.createReadStream(fp).pipe(res);
+ const type=mime[path.extname(fp)]||'application/octet-stream',size=fs.statSync(fp).size,range=req.headers.range;
+ if(range){const m=/bytes=(\d*)-(\d*)/.exec(range);let start=m&&m[1]?+m[1]:0,end=m&&m[2]?Math.min(+m[2],size-1):size-1;
+  if(!m||start>end||start>=size){res.writeHead(416,{'Content-Range':`bytes */${size}`});return res.end()}
+  res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${size}`,'Accept-Ranges':'bytes'});
+  return fs.createReadStream(fp,{start,end}).pipe(res)}
+ res.writeHead(200,{'Content-Type':type,'Content-Length':size,'Accept-Ranges':'bytes'});fs.createReadStream(fp).pipe(res);
  }catch(e){console.error(e);send(res,500,{error:'server error'})}});
 initMongo().finally(()=>server.listen(process.env.PORT||3000,()=>console.log('hurk listening',process.env.PORT||3000)));
